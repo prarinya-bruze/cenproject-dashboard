@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cen-Project Dashboard v1.6 (Strict Mapping)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+
+    <div class="flex h-screen overflow-hidden">
+        
+        <aside class="w-64 bg-slate-900 text-slate-200 flex flex-col justify-between hidden md:flex">
+            <div>
+                <div class="p-5 flex items-center gap-3 border-b border-slate-800">
+                    <div class="p-2 bg-emerald-500 rounded-lg text-white">
+                        <i data-lucide="check-square" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-sm font-bold text-white leading-none">Cen-Project 23</h1>
+                        <span class="text-xs text-cyan-400">สำนักงานจัดรูปที่ดินฯที่ 23</span>
+                    </div>
+                </div>
+                <nav class="p-4 space-y-3">
+                    <div class="space-y-1">
+                        <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-emerald-600/10 text-emerald-400 font-medium text-sm">
+                            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> แดชบอร์ดหลักสำนักงาน
+                        </a>
+                    </div>
+                    <div class="pt-2 border-t border-slate-800">
+                        <p class="text-xs text-slate-500 px-3 pb-2 uppercase tracking-wider font-semibold">แหล่งที่มาของงบประมาณ</p>
+                        <select id="budgetSourceFilter" disabled class="w-full bg-slate-800 text-slate-300 text-xs rounded-lg border border-slate-700 p-2.5 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                            <option value="ALL">-- แสดงทั้งหมด --</option>
+                        </select>
+                    </div>
+                </nav>
+            </div>
+            <div class="p-4 border-t border-slate-800 text-xs text-slate-500">v1.6.0 (Strict Mapping)</div>
+        </aside>
+
+        <div class="flex-1 flex flex-col overflow-hidden">
+            <header class="bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between shadow-sm flex-shrink-0">
+                <div>
+                    <h2 class="text-base font-bold text-slate-700">ระบบติดตามความก้าวหน้าและการใช้จ่ายงบประมาณ</h2>
+                    <p id="dataDate" class="text-xs text-red-500 mt-0.5 hidden">ข้อมูล ณ วันที่ <span id="dataDateText"></span></p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="md:hidden">
+                        <select id="budgetSourceFilterMobile" disabled class="bg-slate-100 text-slate-700 text-xs rounded-lg border border-slate-200 p-2 focus:outline-none">
+                            <option value="ALL">-- แหล่งงบประมาณทั้งหมด --</option>
+                        </select>
+                    </div>
+                    <!-- ปุ่มดึงข้อมูลอัตโนมัติ -->
+                    <button id="btnAutoFetch" onclick="startAutoFetch()" class="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 shadow-sm transition">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        <span>ดึงข้อมูลอัตโนมัติ</span>
+                    </button>
+                    <label class="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 shadow-sm transition">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        <span>อัปโหลดไฟล์ Excel (.xlsx)</span>
+                        <input type="file" id="fileInput" class="hidden" accept=".xlsx, .xls">
+                    </label>
+                </div>
+            </header>
+
+            <div class="p-6 space-y-6 max-w-7xl w-full mx-auto overflow-y-auto flex-1">
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">รายการงานที่เลือก</p>
+                            <h3 class="text-2xl font-bold text-slate-800 mt-1" id="kpi-total">0 รายการ</h3>
+                        </div>
+                        <div class="p-3 bg-slate-100 text-slate-600 rounded-xl"><i data-lucide="layers" class="w-6 h-6"></i></div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">ผลงานสะสมจริงเฉลี่ย (ทั้งโครงการ)</p>
+                            <h3 class="text-2xl font-bold text-cyan-600 mt-1" id="kpi-progress-avg">0%</h3>
+                        </div>
+                        <div class="p-3 bg-cyan-50 text-cyan-600 rounded-xl"><i data-lucide="activity" class="w-6 h-6"></i></div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">เปอร์เซ็นต์เบิกจ่ายเฉลี่ย</p>
+                            <h3 class="text-2xl font-bold text-emerald-600 mt-1" id="kpi-pay-avg">0%</h3>
+                        </div>
+                        <div class="p-3 bg-emerald-50 text-emerald-600 rounded-xl"><i data-lucide="pie-chart" class="w-6 h-6"></i></div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">งบประมาณรวมที่ได้รับโอนจัดสรร</p>
+                            <h3 class="text-xl font-bold text-slate-800 mt-1" id="kpi-budget-total">0.00 บาท</h3>
+                        </div>
+                        <div class="p-3 bg-amber-50 text-amber-600 rounded-xl"><i data-lucide="wallet" class="w-6 h-6"></i></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm lg:col-span-2 flex flex-col">
+                        <div class="mb-4 flex items-center justify-between">
+                            <h4 class="text-sm font-semibold text-slate-700">เปรียบเทียบ ผลงานสะสม (ทั้งโครงการ) VS อัตราเบิกจ่าย (%)</h4>
+                            <span class="text-xs text-slate-400 italic">สกรอลล์แนวนอนเพื่อดูครบทุกรายการ</span>
+                        </div>
+                        <div class="flex-1 w-full overflow-x-auto min-h-[340px]">
+                            <div id="canvasWrapper" class="h-80 min-w-full">
+                                <canvas id="barChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                        <div class="mb-4">
+                            <h4 class="text-sm font-semibold text-slate-700">สถานะความก้าวหน้าโครงการที่เลือก</h4>
+                        </div>
+                        <div class="h-80 flex justify-center items-center">
+                            <canvas id="donutChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                        <h4 class="text-sm font-semibold text-slate-700">บัญชีข้อมูลรายละเอียดการได้รับโอนจัดสรรและการดำเนินงานสะสม</h4>
+                        <span class="px-2.5 py-1 bg-slate-100 text-slate-600 text-xs rounded-full font-medium" id="table-counter">รออัปโหลดไฟล์ Excel...</span>
+                    </div>
+                    <div class="overflow-x-auto max-h-96">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead class="bg-slate-50 sticky top-0">
+                                <tr>
+                                    <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">#</th>
+                                    <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">ชื่อโครงการ / แหล่งงบประมาณ</th>
+                                    <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">งบได้รับโอนจัดสรร (บาท)</th>
+                                    <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">เบิกจ่ายจริง (บาท)</th>
+                                    <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider text-center">เบิกจ่าย (%)</th>
+                                    <th class="py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider text-center">ผลงานฯ (%)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <!-- BAT GUIDE MODAL -->
+    <div id="batModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;align-items:center;justify-content:center;">
+      <div style="background:#fff;border-radius:1.25rem;box-shadow:0 20px 60px rgba(0,0,0,.3);width:480px;max-width:95vw;padding:1.75rem;">
+        <div style="font-size:1.1rem;font-weight:700;color:#1e293b;margin-bottom:.4rem;">🚀 ต้องเริ่มจาก run_export.bat</div>
+        <div style="font-size:.85rem;color:#64748b;margin-bottom:1.25rem;">ขณะนี้เปิดไฟล์โดยตรง (file://) ทำให้ไม่มี server ทำงาน<br>กรุณาปิดหน้านี้แล้วเปิดใหม่ผ่าน <b>run_export.bat</b></div>
+        
+        <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:.875rem;padding:1rem;margin-bottom:1rem;">
+          <div style="font-size:.75rem;font-weight:600;color:#94a3b8;margin-bottom:.5rem;text-transform:uppercase;">วิธีใช้งานที่ถูกต้อง</div>
+          <div style="font-size:.85rem;color:#334155;line-height:1.8;">
+            1️⃣ ปิดหน้าต่าง browser นี้<br>
+            2️⃣ ไปที่โฟลเดอร์ที่เก็บไฟล์ทั้งหมด<br>
+            3️⃣ ดับเบิลคลิก <b style="color:#2563eb;">run_export.bat</b><br>
+            4️⃣ รอ browser เปิดอัตโนมัติที่ <span style="color:#059669;">localhost:19234</span>
+          </div>
+        </div>
+
+        <div style="background:#fefce8;border:1px solid #fde047;border-radius:.75rem;padding:.75rem;margin-bottom:1.25rem;font-size:.8rem;color:#713f12;">
+          💡 <b>หมายเหตุ:</b> หากมี server รันอยู่แล้วใน background<br>
+          คลิกลิงก์นี้เพื่อเปิด Dashboard ใหม่ผ่าน server:
+          <br><a href="http://localhost:19234/DashBoard1_6-Cenproject.html" 
+             style="color:#2563eb;font-weight:600;word-break:break-all;"
+             target="_blank">http://localhost:19234/DashBoard1_6-Cenproject.html</a>
+        </div>
+
+        <div style="display:flex;gap:.75rem;justify-content:flex-end;">
+          <button onclick="document.getElementById('batModal').style.display='none'" 
+                  style="background:#f1f5f9;border:none;padding:.5rem 1.25rem;border-radius:.625rem;font-size:.85rem;color:#475569;cursor:pointer;">ปิด</button>
+          <a href="http://localhost:19234/DashBoard1_6-Cenproject.html" target="_blank"
+             style="background:#2563eb;color:#fff;padding:.5rem 1.25rem;border-radius:.625rem;font-size:.85rem;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:.4rem;">
+             🌐 เปิดผ่าน localhost
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATUS TOAST -->
+    <div id="toast" style="display:none;position:fixed;bottom:1.5rem;right:1.5rem;z-index:999;background:#1e293b;color:#fff;padding:.75rem 1.25rem;border-radius:.875rem;font-size:.85rem;max-width:340px;box-shadow:0 8px 32px rgba(0,0,0,.25);">
+        <div id="toastMsg">...</div>
+    </div>
+
+    <!-- MODAL -->
+    <div id="xModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:center;justify-content:center;">
+      <div style="background:#fff;border-radius:1.25rem;box-shadow:0 20px 60px rgba(0,0,0,.3);width:460px;max-width:95vw;padding:1.75rem;">
+        <div style="font-size:1.05rem;font-weight:700;color:#1e293b;margin-bottom:.3rem;" id="modalTitle">กำลังดึงข้อมูล...</div>
+        <div style="font-size:.8rem;color:#94a3b8;margin-bottom:1.25rem;" id="modalSub">รันสคริปต์ export_cenproject.py</div>
+        <!-- progress steps -->
+        <div id="modalSteps" style="space-y:.5rem;margin-bottom:1rem;font-size:.83rem;">
+          <div id="ms1" style="display:flex;align-items:center;gap:.5rem;padding:.3rem 0;color:#94a3b8;">⬜ เปิดเบราว์เซอร์อัตโนมัติ</div>
+          <div id="ms2" style="display:flex;align-items:center;gap:.5rem;padding:.3rem 0;color:#94a3b8;">⬜ Login cenproject.rid.go.th</div>
+          <div id="ms3" style="display:flex;align-items:center;gap:.5rem;padding:.3rem 0;color:#94a3b8;">⬜ เข้าเมนู ส่งออกข้อมูล</div>
+          <div id="ms4" style="display:flex;align-items:center;gap:.5rem;padding:.3rem 0;color:#94a3b8;">⬜ กดปุ่ม Export Excel</div>
+          <div id="ms5" style="display:flex;align-items:center;gap:.5rem;padding:.3rem 0;color:#94a3b8;">⬜ โหลดข้อมูลเข้า Dashboard</div>
+        </div>
+        <div style="background:#f1f5f9;border-radius:999px;height:6px;overflow:hidden;margin-bottom:1rem;">
+          <div id="mBar" style="background:#3b82f6;height:100%;width:0%;transition:width .4s;"></div>
+        </div>
+        <div id="mLog" style="background:#0f172a;color:#94a3b8;border-radius:.625rem;padding:.75rem;font-size:.75rem;font-family:monospace;max-height:100px;overflow-y:auto;margin-bottom:1rem;display:none;"></div>
+        <div id="mError" style="display:none;background:#fef2f2;border:1px solid #fecaca;border-radius:.625rem;padding:.65rem;font-size:.8rem;color:#991b1b;margin-bottom:1rem;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:.5rem;">
+          <button onclick="closeModal()" style="background:#f1f5f9;border:none;padding:.45rem 1.1rem;border-radius:.625rem;font-size:.85rem;color:#475569;cursor:pointer;">ปิด</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // ตรวจ environment อัตโนมัติ
+        const SERVER = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+            ? "http://localhost:19234"
+            : "";  // Railway: ใช้ relative URL (same origin)
+        let serverOk = false;
+
+        // ── ตรวจ server และโหลดไฟล์ล่าสุดเมื่อเปิดหน้า (retry 10 ครั้ง)
+        window.addEventListener('load', () => checkServerAndLoad());
+
+        async function checkServerAndLoad() {
+            const MAX_RETRY = 10;
+            const DELAY_MS  = 1500;
+
+            // ── ลองเชื่อมต่อ local server ก่อน
+            for (let i = 1; i <= MAX_RETRY; i++) {
+                try {
+                    showToast(`⏳ กำลังเชื่อมต่อ server... (${i}/${MAX_RETRY})`, 1400);
+                    const r = await fetch(SERVER + "/check-downloads", {signal: AbortSignal.timeout(2000)});
+                    const info = await r.json();
+                    serverOk = true;
+                    if (info.found) {
+                        showToast("📂 พบไฟล์ local: " + info.name + " — กำลังโหลด...", 3000);
+                        if (info.date_str) setDataDate(info.date_str);
+                        await loadLatestXlsx();
+                    } else {
+                        // ไม่มีไฟล์ local → ลอง Nextcloud
+                        await loadFromNextcloud();
+                    }
+                    return;
+                } catch {
+                    if (i === MAX_RETRY) {
+                        serverOk = false;
+                        // local server ไม่รัน → ลอง Nextcloud โดยตรง
+                        showToast("⚠️ Local server ไม่ได้รัน — กำลังลอง Nextcloud...", 3000);
+                        await loadFromNextcloud();
+                    } else {
+                        await new Promise(r => setTimeout(r, DELAY_MS));
+                    }
+                }
+            }
+        }
+
+        async function loadFromNextcloud() {
+            // ถ้า server รันอยู่ ให้ดึงผ่าน server (หลีกเลี่ยง CORS)
+            // ถ้าไม่ ให้ดึงโดยตรงจาก Nextcloud
+            try {
+                let resp, dateStr;
+                if (serverOk) {
+                    const check = await fetch(SERVER + "/nc-check", {signal: AbortSignal.timeout(5000)});
+                    const info = await check.json();
+                    if (!info.found) { showToast("ℹ️ ยังไม่มีไฟล์บน Nextcloud กด 'ดึงข้อมูลอัตโนมัติ'", 4000); return; }
+                    if (info.date_str) { dateStr = info.date_str; }
+                    resp = await fetch(SERVER + "/nc-xlsx", {signal: AbortSignal.timeout(30000)});
+                } else {
+                    // direct fetch (อาจติด CORS แต่ลองดูก่อน)
+                    const creds = btoa("1739900136391:05012531");
+                    resp = await fetch("https://drive.rid.go.th/remote.php/webdav/23/export.xlsx", {
+                        headers: { "Authorization": "Basic " + creds },
+                        signal: AbortSignal.timeout(30000)
+                    });
+                }
+                if (!resp.ok) { showToast("❌ โหลดจาก Nextcloud ไม่ได้: " + resp.status, 4000); return; }
+                const buf = await resp.arrayBuffer();
+                const wb = XLSX.read(new Uint8Array(buf), {type:'array'});
+                parseAndCacheData(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1}));
+                if (dateStr) setDataDate(dateStr);
+                showToast("☁️ โหลดจาก Nextcloud สำเร็จ", 3000);
+            } catch(e) {
+                showToast("❌ โหลดจาก Nextcloud ไม่ได้: " + e.message, 5000);
+            }
+        }
+
+        function setDataDate(dateStr) {
+            document.getElementById('dataDate').classList.remove('hidden');
+            document.getElementById('dataDateText').textContent = dateStr;
+        }
+
+        async function loadLatestXlsx() {
+            try {
+                const r = await fetch(SERVER + "/latest-xlsx");
+                if (!r.ok) return;
+                const buf = await r.arrayBuffer();
+                const wb = XLSX.read(new Uint8Array(buf), {type:'array'});
+                const ws = wb.Sheets[wb.SheetNames[0]];
+                parseAndCacheData(XLSX.utils.sheet_to_json(ws, {header:1}));
+                showToast("✅ โหลดข้อมูลสำเร็จ");
+            } catch(e) {
+                showToast("❌ โหลดไฟล์ไม่ได้: " + e.message, 4000);
+            }
+        }
+
+        // ── ดึงข้อมูลอัตโนมัติ
+        async function startAutoFetch() {
+            if (!serverOk) {
+                // ลอง retry server อีกครั้งก่อน
+                showToast("⏳ กำลังลองเชื่อมต่อ server...", 2000);
+                try {
+                    const r = await fetch(SERVER + "/check-downloads", {signal: AbortSignal.timeout(2000)});
+                    await r.json();
+                    serverOk = true;
+                } catch {}
+            }
+            if (!serverOk) {
+                showBatGuide();
+                return;
+            }
+            openModal();
+            setStep(1, 'active'); setBar(10);
+
+            const evtSrc = new EventSource(SERVER + "/run-export");
+            evtSrc.onmessage = async (e) => {
+                const d = JSON.parse(e.data);
+                const msg = d.msg || "";
+                logMsg(msg);
+
+                if (msg.includes("[2/5]") || msg.includes("Logging")) { setStep(1,'done'); setStep(2,'active'); setBar(30); }
+                if (msg.includes("[3/5]") || msg.includes("export page")) { setStep(2,'done'); setStep(3,'active'); setBar(50); }
+                if (msg.includes("[4/5]") || msg.includes("toggle")) { setStep(3,'done'); setStep(4,'active'); setBar(70); }
+                if (msg.includes("[5/5]") || msg.includes("Export Excel")) { setStep(4,'done'); setStep(5,'active'); setBar(85); }
+
+                if (msg.startsWith("__DONE__")) {
+                    evtSrc.close();
+                    setStep(5,'active'); setBar(95);
+                    // อัปเดตวันที่จากไฟล์ใหม่
+                    try {
+                        const ri = await fetch(SERVER + "/check-downloads");
+                        const ii = await ri.json();
+                        if (ii.date_str) setDataDate(ii.date_str);
+                    } catch {}
+                    await loadLatestXlsx();
+                    setStep(5,'done'); setBar(100);
+                    document.getElementById('modalTitle').textContent = "✅ สำเร็จ!";
+                    document.getElementById('modalSub').textContent = "Dashboard อัปเดตแล้ว";
+                    document.getElementById('mBar').style.background = '#10b981';
+                    setTimeout(closeModal, 2000);
+                }
+                if (msg.startsWith("__ERROR__")) {
+                    evtSrc.close();
+                    showModalError(msg.replace("__ERROR__:", ""));
+                }
+            };
+            evtSrc.onerror = () => {
+                evtSrc.close();
+                showModalError("เชื่อมต่อ server ไม่ได้ กรุณาตรวจสอบ run_export.bat");
+            };
+        }
+
+        // ── Modal helpers
+        function openModal() {
+            document.getElementById('xModal').style.display = 'flex';
+            document.getElementById('mError').style.display = 'none';
+            document.getElementById('mLog').style.display = 'none';
+            document.getElementById('mLog').textContent = '';
+            document.getElementById('modalTitle').textContent = 'กำลังดึงข้อมูลอัตโนมัติ...';
+            document.getElementById('modalSub').textContent = 'รันสคริปต์ export_cenproject.py';
+            document.getElementById('mBar').style.background = '#3b82f6';
+            ['ms1','ms2','ms3','ms4','ms5'].forEach(id => {
+                document.getElementById(id).textContent = '⬜ ' + document.getElementById(id).textContent.replace(/^[✅🔄⬜❌] /,'');
+                document.getElementById(id).style.color = '#94a3b8';
+            });
+            setBar(0);
+        }
+        function closeModal() { document.getElementById('xModal').style.display = 'none'; }
+
+        const stepLabels = ['เปิดเบราว์เซอร์อัตโนมัติ','Login cenproject.rid.go.th','เข้าเมนู ส่งออกข้อมูล','กดปุ่ม Export Excel','โหลดข้อมูลเข้า Dashboard'];
+        function setStep(n, status) {
+            const el = document.getElementById('ms'+n);
+            const icons = {active:'🔄', done:'✅', error:'❌'};
+            el.textContent = (icons[status]||'⬜') + ' ' + stepLabels[n-1];
+            el.style.color = status==='done' ? '#059669' : status==='active' ? '#2563eb' : status==='error' ? '#dc2626' : '#94a3b8';
+        }
+        function setBar(pct) { document.getElementById('mBar').style.width = pct + '%'; }
+        function logMsg(msg) {
+            const log = document.getElementById('mLog');
+            log.style.display = 'block';
+            log.textContent += msg + '\n';
+            log.scrollTop = log.scrollHeight;
+        }
+        function showModalError(msg) {
+            document.getElementById('mError').style.display = 'block';
+            document.getElementById('mError').textContent = '❌ ' + msg;
+            document.getElementById('modalTitle').textContent = 'เกิดข้อผิดพลาด';
+        }
+
+        function showBatGuide() {
+            document.getElementById('batModal').style.display = 'flex';
+        }
+
+        // ── Toast
+        let toastTimer;
+        function showToast(msg, dur=3000) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = msg;
+            t.style.display = 'block';
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => t.style.display='none', dur);
+        }
+
+        let barChartInstance;
+        let donutChartInstance;
+        let masterProjectData = [];
+
+        function initCharts() {
+            const ctxBar = document.getElementById('barChart').getContext('2d');
+            barChartInstance = new Chart(ctxBar, {
+                type: 'bar',
+                data: { labels: [], datasets: [
+                    { label: 'ผลงานทั้งโครงการ (%)', data: [], backgroundColor: '#06b6d4', borderRadius: 4, barThickness: 18 },
+                    { label: 'การเบิกจ่ายจริง (%)', data: [], backgroundColor: '#10b981', borderRadius: 4, barThickness: 18 }
+                ]},
+                options: { responsive: true, maintainAspectRatio: false,
+                    scales: { y: { max: 100, beginAtZero: true, grid: { color: '#f1f5f9' } }, x: { grid: { display: false }, ticks: { font: { size: 11 } } } },
+                    plugins: { legend: { position: 'top' } }
+                }
+            });
+            const ctxDonut = document.getElementById('donutChart').getContext('2d');
+            donutChartInstance = new Chart(ctxDonut, {
+                type: 'doughnut',
+                data: { labels: ['ยังไม่เริ่มทำ', 'กำลังดำเนินการ', 'แล้วเสร็จ 100%'], datasets: [{ data: [1,1,1], backgroundColor: ['#cbd5e1','#38bdf8','#10b981'], borderWidth: 0 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, cutout: '70%' }
+            });
+        }
+        initCharts();
+
+        document.getElementById('budgetSourceFilter').addEventListener('change', (e) => { renderDashboard(e.target.value); document.getElementById('budgetSourceFilterMobile').value = e.target.value; });
+        document.getElementById('budgetSourceFilterMobile').addEventListener('change', (e) => { renderDashboard(e.target.value); document.getElementById('budgetSourceFilter').value = e.target.value; });
+
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const wb = XLSX.read(new Uint8Array(evt.target.result), {type:'array'});
+                parseAndCacheData(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1}));
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        function parseAndCacheData(matrix) {
+            masterProjectData = [];
+            let uniqueSources = new Set();
+            for(let i = 0; i < matrix.length; i++) {
+                let row = matrix[i];
+                if (row && row.some(cell => typeof cell === 'string' && cell.includes('สำนักงานจัดรูปที่ดินและจัดระบบน้ำเพื่อเกษตรกรรมที่ 23'))) {
+                    let rawName = row[9] || 'ไม่ระบุชื่อโครงการ';
+                    let sourceBudget = row[12] ? String(row[12]).trim() : 'ไม่ระบุแหล่งงบประมาณ';
+                    let allocatedBudget = parseFloat(String(row[28] || 0).replace(/,/g, '')) || 0;
+                    let paidAmount = parseFloat(String(row[31] || 0).replace(/,/g, '')) || 0;
+                    let payoutPercent = parseFloat(String(row[34] || 0).replace(/,/g, '')) || 0;
+                    let totalProjectProgress = parseFloat(String(row[36] || 0).replace(/,/g, '')) || 0;
+                    if(sourceBudget) uniqueSources.add(sourceBudget);
+                    masterProjectData.push({ name: rawName, source: sourceBudget, budget: allocatedBudget, paid: paidAmount, payoutPercent, actualWork: totalProjectProgress,
+                        idCode: row[2] ? String(row[2]).substring(String(row[2]).length - 4) : masterProjectData.length + 1 });
+                }
+            }
+            if (masterProjectData.length === 0) { alert('ไม่พบข้อมูลของสำนักงานจัดรูปที่ดินฯ ที่ 23 ในไฟล์ชุดนี้'); return; }
+            const filterMenu = document.getElementById('budgetSourceFilter');
+            const filterMenuMobile = document.getElementById('budgetSourceFilterMobile');
+            filterMenu.innerHTML = '<option value="ALL">-- แสดงทั้งหมด --</option>';
+            filterMenuMobile.innerHTML = '<option value="ALL">-- แหล่งงบประมาณทั้งหมด --</option>';
+            uniqueSources.forEach(source => {
+                filterMenu.innerHTML += `<option value="${source}">${source}</option>`;
+                filterMenuMobile.innerHTML += `<option value="${source}">${source}</option>`;
+            });
+            filterMenu.disabled = false; filterMenuMobile.disabled = false;
+            renderDashboard('ALL');
+        }
+
+        function renderDashboard(filterSource) {
+            let filteredData = filterSource === 'ALL' ? masterProjectData : masterProjectData.filter(p => p.source === filterSource);
+            let totalBudget=0, sumProgress=0, sumPayoutPercent=0, donutStats={zero:0,active:0,done:0};
+            let bLabels=[], bProgress=[], bPayout=[], tableHtml='';
+            const canvasWrapper = document.getElementById('canvasWrapper');
+            canvasWrapper.style.width = `${Math.max(100, filteredData.length * 80)}px`;
+            filteredData.forEach((project, idx) => {
+                totalBudget += project.budget; sumProgress += project.actualWork; sumPayoutPercent += project.payoutPercent;
+                if (project.actualWork === 0) donutStats.zero++; else if (project.actualWork >= 100) donutStats.done++; else donutStats.active++;
+                let simpleLabel = project.name;
+                if (simpleLabel.includes('ซ่อมแซมจัดระบบน้ำ')) simpleLabel = 'จัดระบบน้ำ-' + project.idCode;
+                else if (simpleLabel.includes('ซ่อมแซมบ้านพัก')) simpleLabel = 'บ้านพัก-' + project.idCode;
+                else simpleLabel = simpleLabel.substring(0, 12) + '...';
+                bLabels.push(simpleLabel); bProgress.push(project.actualWork); bPayout.push(project.payoutPercent);
+                tableHtml += `<tr class="hover:bg-slate-50/80 transition text-center">
+                    <td class="py-3.5 px-4 text-left font-medium text-slate-400">${idx + 1}</td>
+                    <td class="py-3.5 px-4 text-left"><div class="font-medium text-slate-700">${project.name}</div><div class="text-xs text-slate-400 mt-0.5 flex items-center gap-1"><span class="px-1.5 py-0.5 bg-slate-100 rounded text-[10px] font-medium">${project.source}</span></div></td>
+                    <td class="py-3.5 px-4 text-right font-mono text-slate-900 font-medium">${project.budget.toLocaleString(undefined,{minimumFractionDigits:2})}</td>
+                    <td class="py-3.5 px-4 text-right font-mono text-slate-500">${project.paid.toLocaleString(undefined,{minimumFractionDigits:2})}</td>
+                    <td class="py-3.5 px-4 font-semibold text-emerald-600">${project.payoutPercent.toFixed(2)}%</td>
+                    <td class="py-3.5 px-4 font-semibold text-cyan-600">${project.actualWork.toFixed(2)}%</td></tr>`;
+            });
+            let count = filteredData.length;
+            document.getElementById('kpi-total').innerText = count + ' รายการ';
+            document.getElementById('kpi-progress-avg').innerText = (count > 0 ? (sumProgress/count).toFixed(2) : 0) + '%';
+            document.getElementById('kpi-pay-avg').innerText = (count > 0 ? (sumPayoutPercent/count).toFixed(2) : 0) + '%';
+            document.getElementById('kpi-budget-total').innerText = totalBudget.toLocaleString(undefined,{minimumFractionDigits:2}) + ' บาท';
+            document.getElementById('table-counter').innerText = `แสดงรายการข้อมูลโอนจัดสรรของแหล่งงบประมาณที่เลือกทั้งหมด ${count} รายการ`;
+            document.getElementById('tableBody').innerHTML = tableHtml;
+            barChartInstance.data.labels = bLabels;
+            barChartInstance.data.datasets[0].data = bProgress;
+            barChartInstance.data.datasets[1].data = bPayout;
+            barChartInstance.update();
+            donutChartInstance.data.datasets[0].data = [donutStats.zero, donutStats.active, donutStats.done];
+            donutChartInstance.update();
+        }
+    </script>
+</body>
+</html>
